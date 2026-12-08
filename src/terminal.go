@@ -269,6 +269,7 @@ type Terminal struct {
 	initDelay            time.Duration
 	infoCommand          string
 	infoStyle            infoStyle
+	showSpinner          bool
 	infoPrefix           string
 	wrap                 bool
 	wrapWord             bool
@@ -1058,6 +1059,7 @@ func NewTerminal(opts *Options, eventBox *util.EventBox, executor *util.Executor
 		initDelay:          delay,
 		infoCommand:        opts.InfoCommand,
 		infoStyle:          opts.InfoStyle,
+		showSpinner:        opts.Spinner,
 		infoPrefix:         opts.InfoPrefix,
 		ghost:              opts.Ghost,
 		separator:          nil,
@@ -3602,9 +3604,11 @@ func (t *Terminal) printInfoImpl() {
 		if !move(line+1, 0, separatorLen == 0) {
 			return
 		}
-		printSpinner()
-		t.window.Print(" ") // Margin
-		pos = 2
+		if t.showSpinner {
+			printSpinner()
+			t.window.Print(" ") // Margin
+			pos = 2
+		}
 	case infoRight:
 		if !move(line+1, 0, false) {
 			return
@@ -3617,8 +3621,9 @@ func (t *Terminal) printInfoImpl() {
 	}
 
 	if t.infoStyle == infoRight {
+		spinning := t.showSpinner && t.reading
 		maxWidth := t.window.Width() - 1
-		if t.reading {
+		if spinning {
 			// Need space for spinner and a margin column
 			maxWidth -= 2
 		}
@@ -3629,7 +3634,7 @@ func (t *Terminal) printInfoImpl() {
 		} else {
 			fillLength = t.window.Width() - outputLen - 2
 		}
-		if t.reading {
+		if spinning {
 			if fillLength >= 2 {
 				printSeparator(fillLength-2, true)
 			}
@@ -3652,14 +3657,18 @@ func (t *Terminal) printInfoImpl() {
 	if t.infoStyle == infoInlineRight {
 		if len(t.infoPrefix) == 0 {
 			move(line, pos, false)
-			newPos := max(pos, t.window.Width()-outputLen-3)
+			margin := 1
+			if t.showSpinner {
+				margin += 2
+			}
+			newPos := max(pos, t.window.Width()-outputLen-margin)
 			t.window.Print(strings.Repeat(" ", newPos-pos))
 			pos = newPos
-			if pos < t.window.Width() {
+			if t.showSpinner && pos < t.window.Width() {
 				printSpinner()
 				pos++
 			}
-			if pos < t.window.Width()-1 {
+			if t.showSpinner && pos < t.window.Width()-1 {
 				t.window.Print(" ")
 				pos++
 			}
@@ -3679,7 +3688,7 @@ func (t *Terminal) printInfoImpl() {
 	} else {
 		outputPrinter(t.window, maxWidth)
 	}
-	if t.infoStyle == infoInline && outputLen < maxWidth-1 && t.reading {
+	if t.infoStyle == infoInline && outputLen < maxWidth-1 && t.showSpinner && t.reading {
 		t.window.Print(" ")
 		printSpinner()
 		outputLen += 2

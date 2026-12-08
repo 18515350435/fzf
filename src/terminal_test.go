@@ -13,6 +13,47 @@ import (
 	"github.com/junegunn/fzf/src/util"
 )
 
+type infoTestWindow struct {
+	tui.Window
+	output strings.Builder
+}
+
+func (w *infoTestWindow) Width() int                          { return 24 }
+func (w *infoTestWindow) Height() int                         { return 2 }
+func (w *infoTestWindow) Move(int, int)                       {}
+func (w *infoTestWindow) MoveAndClear(int, int)               {}
+func (w *infoTestWindow) Print(text string)                   { w.output.WriteString(text) }
+func (w *infoTestWindow) CPrint(_ tui.ColorPair, text string) { w.Print(text) }
+
+func TestStreamingSpinnerVisibility(t *testing.T) {
+	for _, style := range []string{"default", "right", "inline", "inline-right"} {
+		t.Run(style, func(t *testing.T) {
+			for _, flag := range []string{"--spinner", "--no-spinner"} {
+				opts := defaultOptions()
+				var index int
+				if err := parseOptions(&index, opts, []string{"--info=" + style, flag}); err != nil {
+					t.Fatal(err)
+				}
+				wantSpinner := flag == "--spinner"
+				if opts.Spinner != wantSpinner {
+					t.Fatalf("%s parsed as %t", flag, opts.Spinner)
+				}
+				window := &infoTestWindow{}
+				terminal := &Terminal{
+					window: window, inputWindow: window, reading: true, count: 7,
+					infoStyle: opts.InfoStyle, infoPrefix: opts.InfoPrefix,
+					showSpinner: opts.Spinner, spinner: []string{"*"}, resultMerger: &Merger{},
+				}
+				terminal.printInfoImpl()
+				output := window.output.String()
+				if !strings.Contains(output, "0/7") || strings.Contains(output, "*") != wantSpinner {
+					t.Fatalf("%s produced %q", flag, output)
+				}
+			}
+		})
+	}
+}
+
 func replacePlaceholderTest(template string, stripAnsi bool, delimiter Delimiter, printsep string, forcePlus bool, query string, allItems [3][]*Item) string {
 	replaced, _ := replacePlaceholder(replacePlaceholderParams{
 		template:   template,

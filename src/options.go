@@ -142,6 +142,7 @@ Usage: fzf [options]
     --info=STYLE             Finder info style
                              [default|right|hidden|inline[-right][:PREFIX]]
     --info-command=COMMAND   Command to generate info line
+    --no-spinner             Hide the streaming input indicator
     --separator=STR          Draw horizontal separator on info line using the string
                              (default: '─' or '-')
     --no-separator           Hide info line separator
@@ -633,6 +634,7 @@ type Options struct {
 	ScrollOff         int
 	FileWord          bool
 	InfoStyle         infoStyle
+	Spinner           bool
 	InfoPrefix        string
 	InfoCommand       string
 	Ghost             string
@@ -769,6 +771,7 @@ func defaultOptions() *Options {
 		ScrollOff:    3,
 		FileWord:     false,
 		InfoStyle:    infoDefault,
+		Spinner:      true,
 		Ghost:        "",
 		Separator:    nil,
 		JumpLabels:   defaultJumpLabels,
@@ -3010,6 +3013,10 @@ func parseOptions(index *int, opts *Options, allArgs []string) error {
 			opts.InfoCommand = ""
 		case "--no-info":
 			opts.InfoStyle = infoHidden
+		case "--spinner":
+			opts.Spinner = true
+		case "--no-spinner":
+			opts.Spinner = false
 		case "--inline-info":
 			opts.InfoStyle = infoInline
 			opts.InfoPrefix = defaultInfoPrefix
